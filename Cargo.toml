@@ -139,7 +139,7 @@ http-body = { version = "1", optional = true }
 bytes = { version = "1.2", optional = true }
 # The `metrics` feature: the facade only (no exporter, no recorder), so the
 # application picks its own. Nothing of it appears in a public signature.
-metrics = { version = "0.24", optional = true }
+metrics = { version = "0.25", optional = true }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "net", "io-util", "time", "sync", "test-util"] }
