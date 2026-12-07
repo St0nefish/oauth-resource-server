@@ -168,7 +168,7 @@ bytes = "1"
 tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
 # `tests/observability_metrics.rs`: a recorder that keeps every value for
 # the assertions.
-metrics-util = { version = "0.20", default-features = false, features = ["debugging"] }
+metrics-util = { version = "0.21", default-features = false, features = ["debugging"] }
 
 # Each example names the features it needs, so `cargo build --examples` with
 # fewer features skips it rather than failing to compile it.
