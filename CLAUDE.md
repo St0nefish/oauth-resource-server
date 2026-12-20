@@ -1300,10 +1300,11 @@ treat them as always-in-effect policy:
   releases, to a commit of its `master` branch). Keep it that way.
 
 ```text
-PR opened ───────────► ci-fast   (ci-fast.yml, GitHub-hosted: lint; fast tier when code changed)
-auto-merge armed ────► ci-slow   (slow-trigger.yml -> master's slow.yml: waits for ci-fast,
-                                  merges head onto master, slow tier on the self-hosted
-                                  runner, posts the ci-slow status naming the merge's tree)
+PR opened ───────────► ci-fast   (ci-fast.yml, self-hosted: lint; fast tier when code changed)
+auto-merge armed ────► ci-slow   (slow-trigger.yml -> master's slow.yml, dispatched on arming
+  or ci-fast done                 and again when `CI fast` completes: needs ci-fast finished,
+                                  merges head onto master, slow tier, posts the ci-slow
+                                  status naming the merge's tree)
 both green ──────────► GitHub merges (merge commit, as the App that armed it)
 push to master ──────► master.yml: tree tested -> `verified`; untested tree (another PR
                                   landed first, or the gate was bypassed) -> both tiers on
@@ -1317,11 +1318,11 @@ Read the header comments of the workflow files before editing them. The
 constraints they cannot express on their own:
 
 - **Tiers** live in `checks.yml`, the one definition of "this tree passes":
-  - fast (`ci-fast`, GitHub-hosted, every PR author): `unit` (fmt, the clippy
+  - fast (`ci-fast`, every PR author): `unit` (fmt, the clippy
     feature matrix, lib unit tests, the `-D warnings` doc build), `audit`
     (`cargo audit`, `cargo deny check`), `publish-dry-run` (`cargo package
     --list`, `cargo publish --dry-run`).
-  - slow (`ci-slow`, self-hosted): `integration` (all test targets and
+  - slow (`ci-slow`, armed PRs): `integration` (all test targets and
     doctests, all/default features, doctests without axum, examples), `msrv`,
     `semver`, `feature-powerset`, `minimal-versions`.
   - **Adding a job**: put it in `checks.yml` under the right tier's `if:`. The
@@ -1333,13 +1334,20 @@ constraints they cannot express on their own:
   doctests), `.github/workflows/`, `.github/scripts/`. Any other Markdown never
   counts; a change that only moves the crate's own version (the roll PR, a hand
   minor bump) is not code. A no-code PR gets both checks green without building.
-- **Self-hosted runner**: an ephemeral container on a host whose docker socket
-  it mounts. Only the slow tier runs there, and only for an **armed** PR or a
+- **Self-hosted runner**: every Linux job runs on ONE ephemeral self-hosted
+  runner container (no docker socket); only `release.yml`'s `publish` stays
+  GitHub-hosted (see Release process). One runner means the jobs of all runs
+  execute one at a time, so no job may wait on another run's job while holding
+  the runner: `slow.yml`'s `prepare` returns while `ci-fast` is unfinished, and
+  `slow-trigger.yml` re-dispatches it when the `CI fast` run completes. A fork
+  PR's `ci-fast` runs only after the owner approves its workflows (required for
+  every external contributor); the slow tier runs only for an **armed** PR or a
   master commit. The owner's PRs are armed on open by `auto-merge.yml`; a
   contributor's or Dependabot's PR gets `ci-fast` only until the owner arms it
-  (`gh pr merge <n> --auto --merge`) — arming is the approval to run its code
-  (build scripts, proc macros, tests) on that host. No job there holds a write
-  credential.
+  (`gh pr merge <n> --auto --merge`) — arming is the approval to run its slow
+  tier. No job that runs PR code (`checks.yml`) holds a write credential; the
+  write-scoped jobs (statuses, roll PRs, release notes) run only master's or the
+  tagged commit's code, and the runner is recreated after every job.
 - **`ci-slow` is a commit status, not a job**: a skipped required job counts as
   passing, and only master's copy of `slow.yml` can post it, so a PR cannot
   edit how it is slow-tested. A red `ci-fast` makes `ci-slow` fail without
@@ -1352,7 +1360,8 @@ constraints they cannot express on their own:
   `gh workflow run master.yml --ref master -f sha=<commit>`.
 - `fuzz.yml` runs each target for a bounded time after a merge to `master`
   touching `src/`, `fuzz/` or the manifests, and on demand — never on a PR or a
-  schedule, never self-hosted. `fuzz/` is its own package (empty `[workspace]`,
+  schedule. It runs on the self-hosted runner, its targets one after another,
+  so PR CI can queue behind a fuzz run. `fuzz/` is its own package (empty `[workspace]`,
   `publish = false`) outside `Cargo.toml`'s `include` list; `Cargo.toml`'s
   `[lints.rust] unexpected_cfgs` declares the `fuzzing` cfg so clippy stays
   clean.
@@ -1384,7 +1393,7 @@ constraints they cannot express on their own:
   PR, a hand bump) is not — release a commit with tested code under that
   version.
 - `release.yml` triggers on `release: published` only, runs the tagged commit's
-  copy, and never builds or re-tests. `check` (GitHub-hosted, read-only) fails
+  copy, and never builds or re-tests. `check` (self-hosted, read-only) fails
   closed unless the sender is in `RELEASE_SENDERS` (`St0nefish` only), the
   release is neither draft nor prerelease, the tag is `v<Cargo.toml version>` at
   the tagged commit, the commit is on `master` (a mistake check, not a security

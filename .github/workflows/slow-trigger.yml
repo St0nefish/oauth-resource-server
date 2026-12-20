@@ -1,30 +1,72 @@
 name: CI slow trigger
 
-# Starts slow.yml for a PR when it is armed for auto-merge (`auto_merge_enabled`), or
-# when an armed PR gets a new head (`synchronize`, `reopened`).
+# Starts slow.yml for a PR when it is armed for auto-merge (`auto_merge_enabled`), when
+# an armed PR gets a new head (`synchronize`, `reopened`), and when a `CI fast` run
+# finishes on the head of an armed PR (`workflow_run`).
 #
-# pull_request_target, and nothing but a dispatch: pull_request_target runs MASTER's copy
-# of this file, and the dispatch names `--ref master`, so a PR cannot change how its slow
-# tier is started or what it runs. NEVER check out or run PR code here — this event's
-# token can write to the repo even for a fork's PR. A workflow_dispatch made with
-# GITHUB_TOKEN is the one GITHUB_TOKEN event that does start a run.
+# Why the `workflow_run` leg: the repository has one self-hosted runner, so slow.yml's
+# `prepare` cannot wait on that runner for ci-fast (ci-fast's jobs would never get it).
+# Instead `prepare` returns at once while ci-fast is still running, and the end of the
+# `CI fast` run dispatches it again; it then finds ci-fast finished and goes on (or posts
+# `ci-slow` failure on a red ci-fast). A head that already has `ci-slow` success is
+# skipped, so the extra dispatches cost one short job each.
+#
+# pull_request_target and workflow_run, and nothing but a dispatch: both events run
+# MASTER's copy of this file, and the dispatch names `--ref master`, so a PR cannot change
+# how its slow tier is started or what it runs. NEVER check out or run PR code here —
+# these events' tokens can write to the repo even for a fork's PR. A workflow_dispatch
+# made with GITHUB_TOKEN is the one GITHUB_TOKEN event that does start a run.
 
 on:
   pull_request_target:
     branches: [master]
     types: [auto_merge_enabled, synchronize, reopened]
+  workflow_run:
+    workflows: ["CI fast"]
+    types: [completed]
 
 permissions:
   actions: write
+  pull-requests: read
 
 jobs:
   dispatch:
-    if: github.event.action == 'auto_merge_enabled' || github.event.pull_request.auto_merge != null
-    runs-on: ubuntu-latest
+    if: >-
+      github.event_name == 'workflow_run' ||
+      github.event.action == 'auto_merge_enabled' || github.event.pull_request.auto_merge != null
+    runs-on: [self-hosted, linux, x64]
     timeout-minutes: 5
     steps:
+      # Master's scripts only (the default branch), never the PR's.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      - name: Install runner tools
+        run: .github/scripts/ensure-tools.sh jq gh
+
       - name: Dispatch slow.yml on master for this PR
         env:
           GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-        run: gh workflow run slow.yml --ref master --repo "$GITHUB_REPOSITORY" -f pr="$PR"
+          EVENT: ${{ github.event_name }}
+          PR_FROM_EVENT: ${{ github.event.pull_request.number }}
+          RUN_HEAD: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          if [[ "$EVENT" == workflow_run ]]; then
+            # The PR whose current head this ci-fast run tested, if it is armed. Looked up
+            # by head SHA: the event's own pull_requests list is empty for a fork's PR.
+            pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --base master --state open --limit 200 \
+                   --json number,headRefOid,autoMergeRequest |
+                 jq -r --arg sha "$RUN_HEAD" \
+                   '[.[] | select(.headRefOid == $sha and .autoMergeRequest != null)] | first | .number // empty')
+            if [[ -z "$pr" ]]; then
+              echo "no open, armed PR has head ${RUN_HEAD}; nothing to dispatch."
+              exit 0
+            fi
+          else
+            pr=$PR_FROM_EVENT
+          fi
+          gh workflow run slow.yml --ref master --repo "$GITHUB_REPOSITORY" -f pr="$pr"
+          echo "dispatched slow.yml for #${pr}"
