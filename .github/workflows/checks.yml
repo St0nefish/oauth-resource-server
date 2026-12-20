@@ -116,7 +116,7 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f # master, 2026-09-12
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-09-12
         with:
           toolchain: ${{ steps.rust_version.outputs.version }}
           components: clippy, rustfmt
@@ -195,7 +195,7 @@ jobs:
 
       - name: Install Rust toolchain
         # cargo is the entry point for both tools; rust-toolchain.toml selects this one.
-        uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f # master, 2026-09-12
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-09-12
         with:
           toolchain: ${{ steps.rust_version.outputs.version }}
           components: clippy, rustfmt
@@ -248,7 +248,7 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f # master, 2026-09-12
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-09-12
         with:
           toolchain: ${{ steps.rust_version.outputs.version }}
           components: clippy, rustfmt
@@ -305,7 +305,7 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f # master, 2026-09-12
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-09-12
         with:
           toolchain: ${{ steps.rust_version.outputs.version }}
           components: clippy, rustfmt
@@ -369,7 +369,7 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Install MSRV toolchain
-        uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f # master, 2026-09-12
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-09-12
         with:
           toolchain: ${{ steps.msrv.outputs.version }}
 
@@ -414,7 +414,7 @@ jobs:
             build-essential pkg-config libssl-dev
 
       - name: Install the cargo-semver-checks toolchain
-        uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f # master, 2026-09-12
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-09-12
         with:
           toolchain: ${{ env.SEMVER_TOOLCHAIN }}
 
@@ -471,7 +471,7 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f # master, 2026-09-12
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-09-12
         with:
           toolchain: ${{ steps.rust_version.outputs.version }}
 
@@ -537,14 +537,14 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f # master, 2026-09-12
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-09-12
         with:
           toolchain: ${{ steps.rust_version.outputs.version }}
 
       - name: Install nightly toolchain
         # Only for `cargo update -Z direct-minimal-versions`, which is nightly-only. The
         # build below uses the pinned toolchain.
-        uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f # master, 2026-09-12
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-09-12
         with:
           toolchain: nightly
 
