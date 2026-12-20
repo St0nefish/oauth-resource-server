@@ -1339,7 +1339,10 @@ constraints they cannot express on their own:
   GitHub-hosted (see Release process). One runner means the jobs of all runs
   execute one at a time, so no job may wait on another run's job while holding
   the runner: `slow.yml`'s `prepare` returns while `ci-fast` is unfinished, and
-  `slow-trigger.yml` re-dispatches it when the `CI fast` run completes. A fork
+  `slow-trigger.yml` re-dispatches it when the `CI fast` run completes
+  (`workflow_run`; it uses no `pull_request_target`, which GitHub blocks on public
+  repositories by default). A PR armed by hand after its ci-fast finished needs
+  `gh workflow run slow.yml --ref master -f pr=<n>`. A fork
   PR's `ci-fast` runs only after the owner approves its workflows (required for
   every external contributor); the slow tier runs only for an **armed** PR or a
   master commit. The owner's PRs are armed on open by `auto-merge.yml`; a
