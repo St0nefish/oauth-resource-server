@@ -12,10 +12,13 @@ name: CI fast
 #            version-only PR still gets `ci-fast`
 #   ci-fast  the required check; never skipped, every needed job named explicitly
 #
-# Runs the PR's own copy of this file, on the self-hosted runner, for every PR author
-# (Dependabot included; a fork PR only once the owner approves its workflows, which the
-# repository requires for every external contributor). Every action is pinned to a full
-# commit SHA, its release in a trailing comment.
+# Runs the PR's own copy of this file, on the self-hosted runner, for every same-repo PR
+# author (Dependabot included). Every job carries the job-level guard
+# `head.repo.full_name == github.repository`: a fork's PR runs nothing here (a fork can edit
+# its own copy of this guard, so the repository's fork-PR approval setting stays the real
+# control). Once the owner arms a fork's PR, slow.yml runs the fast tier on master's code and
+# posts the `ci-fast` status. Every action is pinned to a full commit SHA, its release in a
+# trailing comment.
 
 on:
   pull_request:
@@ -31,6 +34,7 @@ permissions:
 
 jobs:
   changes:
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, linux, x64]
     timeout-minutes: 5
     outputs:
@@ -52,6 +56,7 @@ jobs:
           echo "code=${code}" | tee -a "$GITHUB_OUTPUT"
 
   lint:
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, linux, x64]
     timeout-minutes: 10
     steps:
@@ -86,7 +91,7 @@ jobs:
 
   checks:
     needs: [changes]
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.code == 'true' && github.event.pull_request.head.repo.full_name == github.repository
     uses: ./.github/workflows/checks.yml
     with:
       fast: true
@@ -94,7 +99,8 @@ jobs:
 
   ci-fast:
     needs: [changes, lint, checks]
-    if: always()
+    # A fork's PR gets no ci-fast here: slow.yml runs the fast tier and posts the status once the owner arms it.
+    if: always() && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, linux, x64]
     timeout-minutes: 5
     steps:
