@@ -146,12 +146,14 @@ This repository follows a simple trunk-based flow on `master`:
 1. Branch from `master` (or fork), make your change, and make sure the check
    suite above passes locally.
 2. Open a PR against `master`. Two checks are required:
-   - **`ci-fast`** runs on every push to the PR, on GitHub-hosted runners:
+   - **`ci-fast`** runs on every push to the PR, on the project's self-hosted
+     runner:
      workflow lint, then — when the PR touches code — fmt, clippy, unit
      tests, the doc build, `cargo audit`/`cargo deny` and the publish dry run.
      For a PR from a fork, a maintainer approves the workflow run first.
    - **`ci-slow`** runs once a maintainer arms the PR for auto-merge (the
-     approval to run its code on the project's self-hosted runner): the
+     approval to run its slow tier on the self-hosted runner) and `ci-fast`
+     has passed: the
      integration tests, `msrv`, `semver`, `feature-powerset` and
      `minimal-versions`, on your branch merged onto the current `master`.
 3. When both are green, GitHub merge-commits the PR and deletes the branch.

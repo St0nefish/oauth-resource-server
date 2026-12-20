@@ -12,9 +12,10 @@ name: CI fast
 #            version-only PR still gets `ci-fast`
 #   ci-fast  the required check; never skipped, every needed job named explicitly
 #
-# Runs the PR's own copy of this file, on GitHub-hosted runners only: it runs for every
-# PR author (Dependabot and fork PRs included), so none of it reaches the self-hosted
-# runner. Every action is pinned to a full commit SHA, its release in a trailing comment.
+# Runs the PR's own copy of this file, on the self-hosted runner, for every PR author
+# (Dependabot included; a fork PR only once the owner approves its workflows, which the
+# repository requires for every external contributor). Every action is pinned to a full
+# commit SHA, its release in a trailing comment.
 
 on:
   pull_request:
@@ -30,7 +31,7 @@ permissions:
 
 jobs:
   changes:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64]
     timeout-minutes: 5
     outputs:
       code: ${{ steps.diff.outputs.code }}
@@ -51,12 +52,15 @@ jobs:
           echo "code=${code}" | tee -a "$GITHUB_OUTPUT"
 
   lint:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64]
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Install runner tools
+        run: .github/scripts/ensure-tools.sh git curl shellcheck
 
       - name: shellcheck
         run: |
@@ -91,7 +95,7 @@ jobs:
   ci-fast:
     needs: [changes, lint, checks]
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64]
     timeout-minutes: 5
     steps:
       - name: Require every job to have passed

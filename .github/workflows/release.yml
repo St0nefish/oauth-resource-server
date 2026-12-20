@@ -12,7 +12,7 @@ name: Release
 # re-tests: the tree was tested before the merge (`ci-slow`) or right after it
 # (master.yml's fallback), which master.yml records as the commit's `verified` status.
 #
-#   check    GitHub-hosted, read-only; fails closed unless: the sender is in
+#   check    self-hosted, read-only; fails closed unless: the sender is in
 #            RELEASE_SENDERS (the owner only); not a draft or prerelease; the tag is
 #            vX.Y.Z == Cargo.toml's version at the tagged commit, which is this run's
 #            commit and on master; the tag is the highest stable v* tag; crates.io does
@@ -47,8 +47,9 @@ name: Release
 # The ancestry-to-master check is a mistake catcher, not a boundary: the run uses the
 # workflow file at the tagged commit.
 #
-# `publish` runs on a GitHub-hosted runner, never the self-hosted one (which runs the
-# slow tier), and runs as little code as possible: no
+# `publish` runs on a GitHub-hosted runner, never the self-hosted one (which runs PR
+# code: the fast tier for every author, the slow tier for armed PRs); every other job
+# here is self-hosted. `publish` runs as little code as possible: no
 # dev-dependency, test or tooling install, no restored cache.
 #
 # Recovery: a transient failure (crates.io outage, runner hiccup) -> "re-run failed jobs"
@@ -83,7 +84,7 @@ env:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64]
     timeout-minutes: 30
     permissions:
       contents: read
@@ -129,6 +130,9 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
+
+      - name: Install runner tools
+        run: .github/scripts/ensure-tools.sh git jq gh curl
 
       - name: Read crate metadata at the tagged commit
         id: meta
@@ -228,6 +232,10 @@ jobs:
   # `cargo publish --no-verify` (no build, so no build script or proc macro runs here).
   publish:
     needs: [check]
+    # The one GitHub-hosted Linux job in this repository, deliberately: it alone can mint a
+    # crates.io publish token (id-token: write), and the self-hosted runner also runs
+    # contributors' and Dependabot's PR code, so a token minted there would share a host
+    # with untrusted builds. A fresh GitHub-hosted VM per run keeps the token isolated.
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: release
@@ -313,7 +321,7 @@ jobs:
 
   notes:
     needs: [check]
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64]
     timeout-minutes: 10
     permissions:
       contents: write
@@ -323,6 +331,9 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
+
+      - name: Install runner tools
+        run: .github/scripts/ensure-tools.sh git jq gh
 
       # Edits the existing release only; never creates a release or a tag (the tag
       # ruleset would refuse GITHUB_TOKEN anyway).
@@ -337,7 +348,7 @@ jobs:
     # Only after everything shipped: until then master keeps X.Y.Z, so a failed release is
     # fixed and re-released under the same version.
     if: ${{ !cancelled() && needs.check.result == 'success' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && !contains(needs.*.result, 'skipped') }}
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64]
     timeout-minutes: 20
     steps:
       # The App, never GITHUB_TOKEN: a PR or arming made with GITHUB_TOKEN starts no
@@ -358,6 +369,9 @@ jobs:
           ref: master
           fetch-depth: 0
           token: ${{ steps.app-token.outputs.token }}
+
+      - name: Install runner tools
+        run: .github/scripts/ensure-tools.sh git jq gh
 
       - name: Read pinned Rust toolchain version
         id: rust_version

@@ -42,7 +42,7 @@ permissions:
 
 jobs:
   prepare:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64]
     timeout-minutes: 10
     permissions:
       contents: read
@@ -58,6 +58,9 @@ jobs:
           ref: ${{ inputs.sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
+
+      - name: Install runner tools
+        run: .github/scripts/ensure-tools.sh git jq gh
 
       # fetch-depth: 0 fetched every branch, master included.
       - name: Refuse a commit that is not on master
@@ -135,7 +138,7 @@ jobs:
     needs: [prepare, fallback]
     if: >-
       !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.mode != 'none'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64]
     timeout-minutes: 30
     permissions:
       contents: read
@@ -146,6 +149,9 @@ jobs:
         with:
           sparse-checkout: .github/scripts
           persist-credentials: false
+
+      - name: Install runner tools
+        run: .github/scripts/ensure-tools.sh jq gh
 
       - name: Post the verified status
         env:
@@ -190,7 +196,7 @@ jobs:
 
   rolls:
     needs: [prepare]
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64]
     timeout-minutes: 5
     permissions:
       contents: write # --delete-branch
@@ -200,6 +206,9 @@ jobs:
         with:
           ref: ${{ needs.prepare.outputs.commit }}
           persist-credentials: false
+
+      - name: Install runner tools
+        run: .github/scripts/ensure-tools.sh jq gh
 
       # A roll PR (release/roll-v<next>) is obsolete once master's version reaches
       # <next> some other way — typically a hand minor/major bump, which also makes the
