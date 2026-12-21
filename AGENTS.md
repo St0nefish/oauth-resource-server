@@ -1283,12 +1283,9 @@ treat them as always-in-effect policy:
   integration 15368), **not** required to be up to date; merged branches are
   deleted. Read history with `git log --first-parent`.
 - A GitHub App (`stonefish-ci`, bot login `st0nefish-ci[bot]`): Client ID in the
-  `APP_CLIENT_ID` repo variable, private key in the `APP_PRIVATE_KEY` repo secret;
-  used by `auto-merge.yml` (arming) and `release.yml`'s `roll`. It deliberately
-  lacks the `workflows` permission: a PR changing a file under
-  `.github/workflows/` still arms when its branch contains master's current
-  version of those files; when master changed one since the branch was cut,
-  arming fails — merge `master` into the branch, push, and re-arm.
+  `APP_CLIENT_ID` repo variable, private key in the `APP_PRIVATE_KEY` secret of the
+  `release` environment; used by `release.yml`'s `roll` (opens and arms
+  `release/roll-v*` PRs). It deliberately lacks the `workflows` permission.
 - Environment `release`, whose deployment policy admits only `v*` tags;
   `release.yml`'s `publish` runs in it and crates.io trusted publishing is bound
   to it.
@@ -1344,10 +1341,11 @@ constraints they cannot express on their own:
   `gh workflow run slow.yml --ref master -f pr=<n>`. A fork
   PR's `ci-fast` runs only after the owner approves its workflows (required for
   every external contributor); the slow tier runs only for an **armed** PR or a
-  master commit. The owner's PRs are armed on open by `auto-merge.yml`; a
+  master commit. Whoever opens a PR arms it on open with native auto-merge
+  (`gh pr merge <n> --auto --merge`, merge commit; roll PRs arm themselves); a
   contributor's or Dependabot's PR gets `ci-fast` only until the owner arms it
-  (`gh pr merge <n> --auto --merge`) — arming is the approval to run its slow
-  tier. No job that runs PR code (`checks.yml`) holds a write credential; the
+  after review — arming is the approval to run its slow tier. pr-gate posts a
+  `pr-gate/approval` check on each PR. No job that runs PR code (`checks.yml`) holds a write credential; the
   write-scoped jobs (statuses, roll PRs, release notes) run only master's or the
   tagged commit's code, and the runner is recreated after every job.
 - **`ci-slow` is a commit status, not a job**: a skipped required job counts as
