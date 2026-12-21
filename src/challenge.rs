@@ -389,4 +389,16 @@ mod tests {
             2
         );
     }
+
+    #[test]
+    fn a_description_cut_at_the_cap_never_ends_in_a_space() {
+        let cap = MAX_ERROR_DESCRIPTION_BYTES;
+        // The cut lands on the space after `cap - 1` characters: it is trimmed away.
+        assert_eq!(
+            error_description(&format!("{} tail", "a".repeat(cap - 1))),
+            "a".repeat(cap - 1)
+        );
+        // Exactly at the cap: kept whole.
+        assert_eq!(error_description(&"a".repeat(cap)), "a".repeat(cap));
+    }
 }
