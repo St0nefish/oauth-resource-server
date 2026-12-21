@@ -342,6 +342,7 @@ jobs:
         run: .github/scripts/release-notes.sh "$TAG"
 
   roll:
+    environment: release # holds the App key and release-only secrets; master and v* only
     needs: [check, publish, notes]
     # Only after everything shipped: until then master keeps X.Y.Z, so a failed release is
     # fixed and re-released under the same version.
