@@ -1136,7 +1136,7 @@ matrix entry in `.github/workflows/fuzz.yml`.
 - The minimal-versions recipe rewrites `Cargo.toml`/`Cargo.lock`: run it in a
   throwaway copy.
 - A PR touching no code path (`.github/scripts/code-paths.sh`: e.g. only
-  `CLAUDE.md`, `.claude/`, `CHANGELOG.md`) runs no cargo job — nothing compiles,
+  `AGENTS.md`, `.claude/`, `CHANGELOG.md`) runs no cargo job — nothing compiles,
   so do not rely on CI to validate code snippets edited here. `README.md` is a
   code path: it is the crate-level rustdoc, so its examples are doctests.
 
