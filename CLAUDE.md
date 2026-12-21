@@ -1335,9 +1335,8 @@ constraints they cannot express on their own:
   counts; a change that only moves the crate's own version (the roll PR, a hand
   minor bump) is not code. A no-code PR gets both checks green without building.
 - **Self-hosted runner**: every Linux job runs on ONE ephemeral self-hosted
-  runner container (no docker socket); only `release.yml`'s `publish` stays
-  GitHub-hosted (see Release process). One runner means the jobs of all runs
-  execute one at a time, so no job may wait on another run's job while holding
+  runner container (no docker socket), `release.yml`'s `publish` included. One
+  runner means the jobs of all runs execute one at a time, so no job may wait on another run's job while holding
   the runner: `slow.yml`'s `prepare` returns while `ci-fast` is unfinished, and
   `slow-trigger.yml` re-dispatches it when the `CI fast` run completes
   (`workflow_run`; it uses no `pull_request_target`, which GitHub blocks on public
@@ -1404,15 +1403,14 @@ constraints they cannot express on their own:
   (`.github/scripts/require-highest-tag.sh`), crates.io does not have the
   version, and the commit has `verified`. Then `publish` and `notes`, then
   `roll`.
-- **`publish`** is GitHub-hosted, in the `release` environment, the only job
+- **`publish`** is self-hosted, in the `release` environment, the only job
   with `id-token: write`; it runs nothing but checkout, toolchain, the
   highest-tag re-check (plain git/coreutils, before authentication so a refusal
   never mints a token), `rust-lang/crates-io-auth-action` (a short-lived
   OIDC-exchanged token; no long-lived crates.io token is ever stored) and
   `cargo publish --no-verify` (`ci-fast`'s `cargo publish --dry-run` already
   built the package from this tree), with no restored cache. Keep build
-  scripts, proc macros, dev-dependencies and build tooling out of it, and keep
-  it off the self-hosted runner.
+  scripts, proc macros, dev-dependencies and build tooling out of it.
 - `release.yml` must keep its filename, and `publish` must keep
   `environment: release`: crates.io trusted publishing is registered for this
   repository + `release.yml` + environment `release`. That environment's policy
