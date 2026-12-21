@@ -3,7 +3,7 @@
 Thanks for considering a contribution. This crate sits in front of real
 authentication decisions, so the bar for changes to the validation logic is
 higher than for most libraries — see the security invariants in
-[`CLAUDE.md`](CLAUDE.md) before touching `src/validator.rs`, `src/jwks.rs`,
+[`AGENTS.md`](AGENTS.md) before touching `src/validator.rs`, `src/jwks.rs`,
 `src/builder.rs`, `src/algorithms.rs`, `src/token.rs`, `src/config.rs`,
 `src/authenticate.rs`, `src/refusal.rs`, `src/http_layer.rs`, `src/axum.rs`,
 `src/mcp.rs` or `src/env.rs`.
@@ -72,7 +72,7 @@ cargo build --all-features
 `Cargo.toml` always names the *next* release, one patch above the last one,
 so a PR that deliberately breaks the public API must also bump the `0.x`
 minor (`cargo release version minor --execute --no-confirm`; see the semver
-policy in `CLAUDE.md`); that bump is what marks the break as intended. If `minimal-versions` fails, raise the
+policy in `AGENTS.md`); that bump is what marks the break as intended. If `minimal-versions` fails, raise the
 named lower bound in `Cargo.toml` to a release that builds and say in the
 comment above `[dependencies]` whether it is a compile floor or only what the
 resolver needs.

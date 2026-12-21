@@ -254,7 +254,7 @@ the ones a report is most likely to concern:
   every character outside printable ASCII is escaped, so a hostile header
   cannot inject control characters or terminal escapes into a log.
 
-See `CLAUDE.md` for the full list and the module each one lives in.
+See `AGENTS.md` for the full list and the module each one lives in.
 
 ## Assurance beyond the test suite
 
@@ -267,7 +267,7 @@ before a release rather than reported after it:
   of reaching a consumer on a compatible-version range. It cannot see a major
   bump of a dependency whose types appear in the public API (`serde`,
   `serde_json`, `http`, `tower-layer`, `tower-service`, `http-body`, `bytes`,
-  `axum`); that stays a manual policy check (see `CLAUDE.md`).
+  `axum`); that stays a manual policy check (see `AGENTS.md`).
 - **Feature combinations and dependency floors.** `cargo hack` builds every
   feature combination that can compile, and a build against the oldest
   release each dependency requirement allows keeps the lower bounds in

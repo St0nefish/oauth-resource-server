@@ -16,7 +16,7 @@ keywords = ["oauth", "jwt", "jwks", "axum", "authentication"]
 # Verified against crates.io's published category_slugs list.
 categories = ["authentication", "web-programming::http-server"]
 # What actually ships in the package tarball. Excludes CI config, issue/PR
-# templates, and agent-facing docs (CLAUDE.md) that a consumer of the crate
+# templates, and agent-facing docs (AGENTS.md) that a consumer of the crate
 # has no use for.
 include = ["src/**/*", "examples/**/*", "tests/**/*", "docs/**/*", "README.md", "LICENSE", "CHANGELOG.md"]
 
