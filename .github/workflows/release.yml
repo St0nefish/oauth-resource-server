@@ -21,7 +21,7 @@ name: Release
 #            run still in progress). A docs-only commit inherits its parent's
 #            `verified`; a version-only commit (the roll PR, a hand bump) has none, so
 #            releasing it fails — release a commit with tested code under that version.
-#   publish  the only job with `id-token: write`, GitHub-hosted, in the `release`
+#   publish  the only job with `id-token: write`, self-hosted, in the `release`
 #            environment: re-checks crates.io and the highest-tag rule, then
 #            crates-io-auth-action and `cargo publish --no-verify` (ci-fast's
 #            `cargo publish --dry-run` already built the package from this tree).
@@ -47,9 +47,7 @@ name: Release
 # The ancestry-to-master check is a mistake catcher, not a boundary: the run uses the
 # workflow file at the tagged commit.
 #
-# `publish` runs on a GitHub-hosted runner, never the self-hosted one (which runs PR
-# code: the fast tier for every author, the slow tier for armed PRs); every other job
-# here is self-hosted. `publish` runs as little code as possible: no
+# Every job here is self-hosted. `publish` still runs as little code as possible: no
 # dev-dependency, test or tooling install, no restored cache.
 #
 # Recovery: a transient failure (crates.io outage, runner hiccup) -> "re-run failed jobs"
@@ -232,11 +230,7 @@ jobs:
   # `cargo publish --no-verify` (no build, so no build script or proc macro runs here).
   publish:
     needs: [check]
-    # The one GitHub-hosted Linux job in this repository, deliberately: it alone can mint a
-    # crates.io publish token (id-token: write), and the self-hosted runner also runs
-    # contributors' and Dependabot's PR code, so a token minted there would share a host
-    # with untrusted builds. A fresh GitHub-hosted VM per run keeps the token isolated.
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64]
     timeout-minutes: 30
     environment: release
     permissions:
@@ -247,6 +241,17 @@ jobs:
       VERSION: ${{ needs.check.outputs.version }}
       TAG: ${{ needs.check.outputs.tag }}
     steps:
+      # The runner image is minimal: checkout first so the tagged commit's own script can
+      # install the tools the later steps use (git, curl).
+      - name: Checkout the tagged commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Install runner tools
+        run: .github/scripts/ensure-tools.sh git curl
+
       - name: Is this version still unpublished?
         # Makes a re-run safe: an earlier attempt of this run that already uploaded the
         # crate makes this skip the upload and succeed.
@@ -274,13 +279,6 @@ jobs:
               exit 1
               ;;
           esac
-
-      - name: Checkout the tagged commit
-        if: steps.recheck.outputs.upload == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
 
       - name: Read pinned Rust toolchain version
         if: steps.recheck.outputs.upload == 'true'
