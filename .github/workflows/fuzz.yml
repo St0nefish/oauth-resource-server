@@ -15,9 +15,11 @@ name: Fuzz
 # `check_typ`), scope/principal extraction, the RFC 9728 metadata URL/path
 # builders, the discovery-URL builder and the per-entry JWK parse.
 #
-# GitHub-hosted, not the self-hosted runner: nothing here gates a merge, a
-# long fuzz job would tie the self-hosted runner up, and a push run executes
-# only what is already on `master`. The job holds a read-only token.
+# On the self-hosted runner, like every Linux job here. Nothing here gates a
+# merge, and with one runner the targets run one after another: a run ties the
+# runner up for roughly targets x seconds, so a PR's CI may queue behind it.
+# A push run executes only what is already on `master`. The job holds a
+# read-only token.
 #
 # Every action is pinned to a full commit SHA, with the release it
 # corresponds to in a trailing comment (dtolnay/rust-toolchain publishes no
@@ -49,7 +51,7 @@ concurrency:
 
 jobs:
   fuzz:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64]
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -69,10 +71,14 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Install runner tools
+        # libfuzzer-sys compiles libFuzzer (C++).
+        run: .github/scripts/ensure-tools.sh cc
+
       - name: Install nightly Rust toolchain
         # cargo-fuzz needs nightly (sanitizer flags). This is not
         # rust-toolchain.toml's pin, so `+nightly` is named on every call.
-        uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f # master, 2026-09-12
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-09-12
         with:
           toolchain: nightly
 

@@ -5,12 +5,12 @@ name: Checks
 #   slow.yml     slow tier on the merge of the PR head onto the pinned master
 #   master.yml   both tiers on a merge commit whose tree nothing tested (the fallback)
 #
-#   fast tier (GitHub-hosted: it runs for every PR author, Dependabot included)
+#   fast tier (every PR author, Dependabot included)
 #     unit              fmt, clippy across the feature sets that matter, unit tests
 #                       (lib), the -D warnings doc build
 #     audit             cargo audit, cargo deny check
 #     publish-dry-run   cargo package --list, cargo publish --dry-run
-#   slow tier (self-hosted: it runs only for a PR armed for auto-merge, and on master)
+#   slow tier (only for a PR armed for auto-merge, and on master)
 #     integration       every test target and doctest (all features, default, and the
 #                       doctests without axum), the examples
 #     msrv              build on Cargo.toml's rust-version
@@ -23,11 +23,12 @@ name: Checks
 # item only the axum module reads (dead code in a `tower`-only build). Every public item
 # needs a doc comment (`#![warn(missing_docs)]` plus the -D warnings doc build).
 #
-# Self-hosted placement: the runner is an ephemeral container on a host whose docker
-# socket it mounts. Only the slow tier runs there, and the slow tier runs only on a PR
-# armed for auto-merge (the owner's PRs on open; arming a contributor's or Dependabot's
-# PR by hand is the approval to run its code there) or on a master commit. No job here
-# holds a write credential.
+# Runner: every job runs on the self-hosted runner, an ephemeral container with no docker
+# socket mounted (one runner, so the jobs of a run execute one after another). A fork
+# PR's fast tier runs only once the owner approves its workflows (the repository requires
+# approval for every external contributor). The slow tier runs only on a PR armed for
+# auto-merge (the owner's PRs on open; arming a contributor's or Dependabot's PR by hand
+# is the approval) or on a master commit. No job here holds a write credential.
 #
 # Merge mode (base-sha + head-sha + expected-tree): each job rebuilds the merge with
 # .github/scripts/merge-tree.sh and refuses a different tree. Ref mode (`ref`, or nothing
@@ -81,7 +82,7 @@ jobs:
   # ─────────────────────────────── fast tier ───────────────────────────────
   unit:
     if: inputs.fast
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64]
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -103,7 +104,7 @@ jobs:
         # The `native-tls` feature builds against OpenSSL.
         run: |
           sudo apt-get update && sudo apt-get install -y --no-install-recommends \
-            pkg-config libssl-dev
+            build-essential pkg-config libssl-dev
 
       - name: Read pinned Rust toolchain version
         # rust-toolchain.toml's `channel` is the one source; dtolnay/rust-toolchain does
@@ -115,7 +116,7 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f # master, 2026-09-12
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-09-12
         with:
           toolchain: ${{ steps.rust_version.outputs.version }}
           components: clippy, rustfmt
@@ -168,7 +169,7 @@ jobs:
 
   audit:
     if: inputs.fast
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64]
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -194,14 +195,14 @@ jobs:
 
       - name: Install Rust toolchain
         # cargo is the entry point for both tools; rust-toolchain.toml selects this one.
-        uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f # master, 2026-09-12
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-09-12
         with:
           toolchain: ${{ steps.rust_version.outputs.version }}
           components: clippy, rustfmt
 
       - name: Install cargo-audit and cargo-deny
         # A SHA-pinned action, not a `curl ... | bash` of a mutable branch.
-        uses: taiki-e/install-action@f7e5d7c961414b23f5b25b2da9294395d08513ad # v2.87.26
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: cargo-audit,cargo-deny
 
@@ -218,7 +219,7 @@ jobs:
   # with --no-verify.
   publish-dry-run:
     if: inputs.fast
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -235,6 +236,10 @@ jobs:
           EXPECTED_TREE: ${{ inputs.expected-tree }}
         run: .github/scripts/merge-tree.sh "$BASE_SHA" "$HEAD_SHA" "$EXPECTED_TREE"
 
+      - name: Install runner tools
+        # The dry run builds the package: a C toolchain for the build scripts.
+        run: .github/scripts/ensure-tools.sh cc
+
       - name: Read pinned Rust toolchain version
         id: rust_version
         run: |
@@ -243,7 +248,7 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f # master, 2026-09-12
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-09-12
         with:
           toolchain: ${{ steps.rust_version.outputs.version }}
           components: clippy, rustfmt
@@ -290,7 +295,7 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt-get update && sudo apt-get install -y --no-install-recommends \
-            pkg-config libssl-dev
+            build-essential pkg-config libssl-dev
 
       - name: Read pinned Rust toolchain version
         id: rust_version
@@ -300,7 +305,7 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f # master, 2026-09-12
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-09-12
         with:
           toolchain: ${{ steps.rust_version.outputs.version }}
           components: clippy, rustfmt
@@ -353,7 +358,7 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt-get update && sudo apt-get install -y --no-install-recommends \
-            pkg-config libssl-dev
+            build-essential pkg-config libssl-dev
 
       - name: Read MSRV from Cargo.toml
         # Not `cargo metadata`: that needs a toolchain installed first.
@@ -364,7 +369,7 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Install MSRV toolchain
-        uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f # master, 2026-09-12
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-09-12
         with:
           toolchain: ${{ steps.msrv.outputs.version }}
 
@@ -406,10 +411,10 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt-get update && sudo apt-get install -y --no-install-recommends \
-            pkg-config libssl-dev
+            build-essential pkg-config libssl-dev
 
       - name: Install the cargo-semver-checks toolchain
-        uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f # master, 2026-09-12
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-09-12
         with:
           toolchain: ${{ env.SEMVER_TOOLCHAIN }}
 
@@ -424,7 +429,7 @@ jobs:
           restore-keys: cargo-semver-
 
       - name: Install cargo-semver-checks
-        uses: taiki-e/install-action@f7e5d7c961414b23f5b25b2da9294395d08513ad # v2.87.26
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: cargo-semver-checks@0.50.0
 
@@ -456,7 +461,7 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt-get update && sudo apt-get install -y --no-install-recommends \
-            pkg-config libssl-dev
+            build-essential pkg-config libssl-dev
 
       - name: Read pinned Rust toolchain version
         id: rust_version
@@ -466,7 +471,7 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f # master, 2026-09-12
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-09-12
         with:
           toolchain: ${{ steps.rust_version.outputs.version }}
 
@@ -481,7 +486,7 @@ jobs:
           restore-keys: cargo-powerset-${{ steps.rust_version.outputs.version }}-
 
       - name: Install cargo-hack
-        uses: taiki-e/install-action@f7e5d7c961414b23f5b25b2da9294395d08513ad # v2.87.26
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: cargo-hack
 
@@ -522,7 +527,7 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt-get update && sudo apt-get install -y --no-install-recommends \
-            pkg-config libssl-dev
+            build-essential pkg-config libssl-dev
 
       - name: Read pinned Rust toolchain version
         id: rust_version
@@ -532,14 +537,14 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f # master, 2026-09-12
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-09-12
         with:
           toolchain: ${{ steps.rust_version.outputs.version }}
 
       - name: Install nightly toolchain
         # Only for `cargo update -Z direct-minimal-versions`, which is nightly-only. The
         # build below uses the pinned toolchain.
-        uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f # master, 2026-09-12
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-09-12
         with:
           toolchain: nightly
 
@@ -554,7 +559,7 @@ jobs:
           restore-keys: cargo-minver-${{ steps.rust_version.outputs.version }}-
 
       - name: Install cargo-hack
-        uses: taiki-e/install-action@f7e5d7c961414b23f5b25b2da9294395d08513ad # v2.87.26
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: cargo-hack
 

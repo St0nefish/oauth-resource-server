@@ -12,7 +12,7 @@ name: Release
 # re-tests: the tree was tested before the merge (`ci-slow`) or right after it
 # (master.yml's fallback), which master.yml records as the commit's `verified` status.
 #
-#   check    GitHub-hosted, read-only; fails closed unless: the sender is in
+#   check    self-hosted, read-only; fails closed unless: the sender is in
 #            RELEASE_SENDERS (the owner only); not a draft or prerelease; the tag is
 #            vX.Y.Z == Cargo.toml's version at the tagged commit, which is this run's
 #            commit and on master; the tag is the highest stable v* tag; crates.io does
@@ -21,7 +21,7 @@ name: Release
 #            run still in progress). A docs-only commit inherits its parent's
 #            `verified`; a version-only commit (the roll PR, a hand bump) has none, so
 #            releasing it fails — release a commit with tested code under that version.
-#   publish  the only job with `id-token: write`, GitHub-hosted, in the `release`
+#   publish  the only job with `id-token: write`, self-hosted, in the `release`
 #            environment: re-checks crates.io and the highest-tag rule, then
 #            crates-io-auth-action and `cargo publish --no-verify` (ci-fast's
 #            `cargo publish --dry-run` already built the package from this tree).
@@ -47,8 +47,7 @@ name: Release
 # The ancestry-to-master check is a mistake catcher, not a boundary: the run uses the
 # workflow file at the tagged commit.
 #
-# `publish` runs on a GitHub-hosted runner, never the self-hosted one (which mounts its
-# host's docker socket and runs the slow tier), and runs as little code as possible: no
+# Every job here is self-hosted. `publish` still runs as little code as possible: no
 # dev-dependency, test or tooling install, no restored cache.
 #
 # Recovery: a transient failure (crates.io outage, runner hiccup) -> "re-run failed jobs"
@@ -83,7 +82,7 @@ env:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64]
     timeout-minutes: 30
     permissions:
       contents: read
@@ -129,6 +128,9 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
+
+      - name: Install runner tools
+        run: .github/scripts/ensure-tools.sh git jq gh curl
 
       - name: Read crate metadata at the tagged commit
         id: meta
@@ -228,7 +230,7 @@ jobs:
   # `cargo publish --no-verify` (no build, so no build script or proc macro runs here).
   publish:
     needs: [check]
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64]
     timeout-minutes: 30
     environment: release
     permissions:
@@ -239,6 +241,17 @@ jobs:
       VERSION: ${{ needs.check.outputs.version }}
       TAG: ${{ needs.check.outputs.tag }}
     steps:
+      # The runner image is minimal: checkout first so the tagged commit's own script can
+      # install the tools the later steps use (git, curl).
+      - name: Checkout the tagged commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Install runner tools
+        run: .github/scripts/ensure-tools.sh git curl
+
       - name: Is this version still unpublished?
         # Makes a re-run safe: an earlier attempt of this run that already uploaded the
         # crate makes this skip the upload and succeed.
@@ -267,13 +280,6 @@ jobs:
               ;;
           esac
 
-      - name: Checkout the tagged commit
-        if: steps.recheck.outputs.upload == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-
       - name: Read pinned Rust toolchain version
         if: steps.recheck.outputs.upload == 'true'
         id: rust_version
@@ -284,7 +290,7 @@ jobs:
 
       - name: Install Rust toolchain
         if: steps.recheck.outputs.upload == 'true'
-        uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f # master, 2026-09-12
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-09-12
         with:
           toolchain: ${{ steps.rust_version.outputs.version }}
           # Unused here, but rust-toolchain.toml lists them, and a toolchain missing a
@@ -301,7 +307,7 @@ jobs:
       - name: Authenticate with crates.io
         if: steps.recheck.outputs.upload == 'true'
         id: auth
-        uses: rust-lang/crates-io-auth-action@c6f97d42243bad5fab37ca0427f495c86d5b1a18 # v1.0.5
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
 
       - name: Publish to crates.io
         if: steps.recheck.outputs.upload == 'true'
@@ -313,7 +319,7 @@ jobs:
 
   notes:
     needs: [check]
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64]
     timeout-minutes: 10
     permissions:
       contents: write
@@ -324,6 +330,9 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Install runner tools
+        run: .github/scripts/ensure-tools.sh git jq gh
+
       # Edits the existing release only; never creates a release or a tag (the tag
       # ruleset would refuse GITHUB_TOKEN anyway).
       - name: Fill empty release notes
@@ -333,11 +342,12 @@ jobs:
         run: .github/scripts/release-notes.sh "$TAG"
 
   roll:
+    environment: release # holds the App key and release-only secrets; master and v* only
     needs: [check, publish, notes]
     # Only after everything shipped: until then master keeps X.Y.Z, so a failed release is
     # fixed and re-released under the same version.
     if: ${{ !cancelled() && needs.check.result == 'success' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && !contains(needs.*.result, 'skipped') }}
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64]
     timeout-minutes: 20
     steps:
       # The App, never GITHUB_TOKEN: a PR or arming made with GITHUB_TOKEN starts no
@@ -359,6 +369,9 @@ jobs:
           fetch-depth: 0
           token: ${{ steps.app-token.outputs.token }}
 
+      - name: Install runner tools
+        run: .github/scripts/ensure-tools.sh git jq gh
+
       - name: Read pinned Rust toolchain version
         id: rust_version
         run: |
@@ -367,13 +380,13 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f # master, 2026-09-12
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-09-12
         with:
           toolchain: ${{ steps.rust_version.outputs.version }}
           components: clippy, rustfmt
 
       - name: Install cargo-release
-        uses: taiki-e/install-action@f7e5d7c961414b23f5b25b2da9294395d08513ad # v2.87.26
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: cargo-release
 

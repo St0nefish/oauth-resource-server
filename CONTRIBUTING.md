@@ -3,7 +3,7 @@
 Thanks for considering a contribution. This crate sits in front of real
 authentication decisions, so the bar for changes to the validation logic is
 higher than for most libraries — see the security invariants in
-[`CLAUDE.md`](CLAUDE.md) before touching `src/validator.rs`, `src/jwks.rs`,
+[`AGENTS.md`](AGENTS.md) before touching `src/validator.rs`, `src/jwks.rs`,
 `src/builder.rs`, `src/algorithms.rs`, `src/token.rs`, `src/config.rs`,
 `src/authenticate.rs`, `src/refusal.rs`, `src/http_layer.rs`, `src/axum.rs`,
 `src/mcp.rs` or `src/env.rs`.
@@ -72,7 +72,7 @@ cargo build --all-features
 `Cargo.toml` always names the *next* release, one patch above the last one,
 so a PR that deliberately breaks the public API must also bump the `0.x`
 minor (`cargo release version minor --execute --no-confirm`; see the semver
-policy in `CLAUDE.md`); that bump is what marks the break as intended. If `minimal-versions` fails, raise the
+policy in `AGENTS.md`); that bump is what marks the break as intended. If `minimal-versions` fails, raise the
 named lower bound in `Cargo.toml` to a release that builds and say in the
 comment above `[dependencies]` whether it is a compile floor or only what the
 resolver needs.
@@ -146,12 +146,14 @@ This repository follows a simple trunk-based flow on `master`:
 1. Branch from `master` (or fork), make your change, and make sure the check
    suite above passes locally.
 2. Open a PR against `master`. Two checks are required:
-   - **`ci-fast`** runs on every push to the PR, on GitHub-hosted runners:
+   - **`ci-fast`** runs on every push to the PR, on the project's self-hosted
+     runner:
      workflow lint, then — when the PR touches code — fmt, clippy, unit
      tests, the doc build, `cargo audit`/`cargo deny` and the publish dry run.
      For a PR from a fork, a maintainer approves the workflow run first.
    - **`ci-slow`** runs once a maintainer arms the PR for auto-merge (the
-     approval to run its code on the project's self-hosted runner): the
+     approval to run its slow tier on the self-hosted runner) and `ci-fast`
+     has passed: the
      integration tests, `msrv`, `semver`, `feature-powerset` and
      `minimal-versions`, on your branch merged onto the current `master`.
 3. When both are green, GitHub merge-commits the PR and deletes the branch.
