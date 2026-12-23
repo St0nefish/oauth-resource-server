@@ -70,7 +70,7 @@ or in `Cargo.toml`:
 
 ```toml
 [dependencies]
-oauth-resource-server = { version = "0.4", features = ["axum", "serde"] }
+oauth-resource-server = { version = "0.5", features = ["axum", "serde"] }
 ```
 
 ### Features
@@ -114,7 +114,7 @@ defaults off:
 
 ```toml
 [dependencies]
-oauth-resource-server = { version = "0.4", default-features = false, features = ["rustls-tls-native-roots", "axum", "serde"] }
+oauth-resource-server = { version = "0.5", default-features = false, features = ["rustls-tls-native-roots", "axum", "serde"] }
 ```
 
 (and the same `default-features = false` on any `[dev-dependencies]` entry,
@@ -168,10 +168,10 @@ crate over as well, so the binary carries one TLS stack instead of two:
 
 ```toml
 [dependencies]
-oauth-resource-server = { version = "0.4", default-features = false, features = ["native-tls", "axum", "serde"] }
+oauth-resource-server = { version = "0.5", default-features = false, features = ["native-tls", "axum", "serde"] }
 
 [dev-dependencies]
-oauth-resource-server = { version = "0.4", default-features = false, features = ["native-tls", "testing"] }
+oauth-resource-server = { version = "0.5", default-features = false, features = ["native-tls", "testing"] }
 ```
 
 Repeat `default-features = false` in `[dev-dependencies]`. Cargo merges a
@@ -2330,7 +2330,7 @@ keys are public, so anything that trusts them trusts everyone):
 
 ```toml
 [dev-dependencies]
-oauth-resource-server = { version = "0.4", features = ["testing"] }
+oauth-resource-server = { version = "0.5", features = ["testing"] }
 ```
 
 That keeps it out of a production build under Cargo's feature resolver
@@ -2449,8 +2449,8 @@ a vulnerability, where a forged, expired, wrongly-audienced or otherwise
 out-of-policy token was being accepted, ships as a patch release even though
 it refuses tokens that were accepted before. It comes with a `CHANGELOG.md`
 entry and a security advisory. Holding such a fix for the next minor release
-would leave everyone on the usual `"0.4"` requirement unprotected. If you pin
-an exact version (`=0.4.x`), expect a patch to narrow what is accepted when it
+would leave everyone on the usual `"0.5"` requirement unprotected. If you pin
+an exact version (`=0.5.x`), expect a patch to narrow what is accepted when it
 fixes a vulnerability.
 
 A new minor release is required for:
