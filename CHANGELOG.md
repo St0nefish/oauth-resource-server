@@ -8,6 +8,15 @@ Before 1.0, a breaking change increments the minor version.
 
 ## [Unreleased]
 
+### Changed
+
+- **The `metrics` feature now uses the `metrics` 0.25 facade** (was 0.24).
+  A recorder is only reached through the facade version it was built
+  against, so upgrade your exporter to one built on `metrics` 0.25 along
+  with this crate. With an exporter still on 0.24 the build succeeds but
+  this crate's counters and gauges are not recorded. No API of this crate
+  changes.
+
 ## [0.4.1] - 2026-10-09
 
 ## [0.4.0] - 2026-10-05
