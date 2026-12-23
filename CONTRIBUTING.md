@@ -145,7 +145,7 @@ This repository follows a simple trunk-based flow on `master`:
 
 1. Branch from `master` (or fork), make your change, and make sure the check
    suite above passes locally.
-2. Open a PR against `master`. Two checks are required:
+2. Open a PR against `master`. Three checks are required:
    - **`ci-fast`** runs on every push to the PR, on the project's self-hosted
      runner:
      workflow lint, then — when the PR touches code — fmt, clippy, unit
@@ -156,8 +156,10 @@ This repository follows a simple trunk-based flow on `master`:
      has passed: the
      integration tests, `msrv`, `semver`, `feature-powerset` and
      `minimal-versions`, on your branch merged onto the current `master`.
-3. When both are green, GitHub merge-commits the PR and deletes the branch.
-   (The maintainer's own PRs are armed when they open.)
+   - **`pr-gate/approval`** passes on the maintainer's APPROVE review, or on an
+     arm by the maintainer after your last push (the maintainer's own PRs pass at
+     once).
+3. When all three are green, GitHub merge-commits the PR and deletes the branch.
 
 You don't need to keep your branch up to date with `master` — `ci-slow`
 tests the merge onto the current `master`, and `master` re-checks any merge

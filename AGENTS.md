@@ -1260,7 +1260,8 @@ Apply to any change touching `src/validator.rs`, `src/jwks.rs`,
 detailed spec `dev/tools/merge-train-pattern.md`). Crate-only: no image, no deploy.
 
 - PR open -> `ci-fast`; armed (auto-merge enabled) -> `ci-slow` once `ci-fast` passes
-  -> merge commit. Never push to master; no squash/rebase.
+  -> merge commit. Never push to master; no squash/rebase. Required checks: `ci-fast`,
+  `ci-slow`, `pr-gate/approval`.
 - A master merge produces a `verified` commit status (no image tags).
 - Release is MANUAL and owner-only: `gh release create vX.Y.Z --target <verified
   master sha> --title vX.Y.Z --generate-notes`. The tag must equal `Cargo.toml`'s version.
@@ -1341,13 +1342,23 @@ constraints they cannot express on their own:
   `gh workflow run slow.yml --ref master -f pr=<n>`. A fork
   PR's `ci-fast` runs only after the owner approves its workflows (required for
   every external contributor); the slow tier runs only for an **armed** PR or a
-  master commit. Whoever opens a PR arms it on open with native auto-merge
-  (`gh pr merge <n> --auto --merge`, merge commit; roll PRs arm themselves); a
-  contributor's or Dependabot's PR gets `ci-fast` only until the owner arms it
-  after review — arming is the approval to run its slow tier. pr-gate posts a
-  `pr-gate/approval` check on each PR. No job that runs PR code (`checks.yml`) holds a write credential; the
+  master commit. Nothing arms a PR on open (`gh pr merge <n> --auto --merge`, merge
+  commit; roll PRs arm themselves); an outside or fork PR gets `ci-fast` only until it is
+  armed, and the owner's arm is the approval to run its slow tier. Who passes
+  `pr-gate/approval` is listed below. No job that runs PR code (`checks.yml`) holds a write credential; the
   write-scoped jobs (statuses, roll PRs, release notes) run only master's or the
   tagged commit's code, and the runner is recreated after every job.
+- **Merge approval.** pr-gate (a service outside this repo, `St0nefish/pr-gate`) posts `pr-gate/approval`:
+
+  - **Owner PRs** pass at once. The owner (or the owner's agent) arms them with
+    `gh pr merge <n> --auto --merge`; nothing arms them on open.
+  - **Other PRs** need the owner's APPROVE review, or an arm by the owner after the last push.
+  - **Bot PRs** (`st0nefish-hermes[bot]`, `dependabot[bot]`) pass on the reviewer App's APPROVE of
+    the head, requested by the `agent-review` label.
+  - **Automation PRs** from the CI App (`release/roll-v*`) pass on their own and arm themselves.
+
+  Dependabot PRs carry `agent-review`; `.github/workflows/dependabot-arm.yml` arms them every 15
+  minutes as `st0nefish-ci`, so each merges once the reviewer approves and CI is green.
 - **`ci-slow` is a commit status, not a job**: a skipped required job counts as
   passing, and only master's copy of `slow.yml` can post it, so a PR cannot
   edit how it is slow-tested. A red `ci-fast` makes `ci-slow` fail without

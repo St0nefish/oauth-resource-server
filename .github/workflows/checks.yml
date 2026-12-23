@@ -27,8 +27,8 @@ name: Checks
 # socket mounted (one runner, so the jobs of a run execute one after another). A fork
 # PR's fast tier runs only once the owner approves its workflows (the repository requires
 # approval for every external contributor). The slow tier runs only on a PR armed for
-# auto-merge (the owner's PRs on open; arming a contributor's or Dependabot's PR by hand
-# is the approval) or on a master commit. No job here holds a write credential.
+# auto-merge (the owner arms their own and, as approval, a contributor's; dependabot-arm.yml
+# arms Dependabot's) or on a master commit. No job here holds a write credential.
 #
 # Merge mode (base-sha + head-sha + expected-tree): each job rebuilds the merge with
 # .github/scripts/merge-tree.sh and refuses a different tree. Ref mode (`ref`, or nothing
