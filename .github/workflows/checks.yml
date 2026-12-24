@@ -23,8 +23,8 @@ name: Checks
 # item only the axum module reads (dead code in a `tower`-only build). Every public item
 # needs a doc comment (`#![warn(missing_docs)]` plus the -D warnings doc build).
 #
-# Runner: every job runs on the self-hosted runner, an ephemeral container with no docker
-# socket mounted (one runner, so the jobs of a run execute one after another). A fork
+# Runner: every job runs on one of the repository's two self-hosted runners, persistent
+# containers with no docker socket mounted (files can stay between jobs). A fork
 # PR's fast tier runs only once the owner approves its workflows (the repository requires
 # approval for every external contributor). The slow tier runs only on a PR armed for
 # auto-merge (the owner arms their own and, as approval, a contributor's; dependabot-arm.yml

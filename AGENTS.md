@@ -1332,10 +1332,12 @@ constraints they cannot express on their own:
   doctests), `.github/workflows/`, `.github/scripts/`. Any other Markdown never
   counts; a change that only moves the crate's own version (the roll PR, a hand
   minor bump) is not code. A no-code PR gets both checks green without building.
-- **Self-hosted runner**: every Linux job runs on ONE ephemeral self-hosted
-  runner container (no docker socket), `release.yml`'s `publish` included. One
-  runner means the jobs of all runs execute one at a time, so no job may wait on another run's job while holding
-  the runner: `slow.yml`'s `prepare` returns while `ci-fast` is unfinished, and
+- **Self-hosted runners**: every Linux job runs on one of TWO persistent
+  self-hosted runner containers (no docker socket), `release.yml`'s `publish`
+  included. They are registered once with `hl runner register <service>` and
+  files can stay between jobs, so a job must not assume a clean machine. With
+  so few runners, no job may wait on another run's job while holding one:
+  `slow.yml`'s `prepare` returns while `ci-fast` is unfinished, and
   `slow-trigger.yml` re-dispatches it when the `CI fast` run completes
   (`workflow_run`; it uses no `pull_request_target`, which GitHub blocks on public
   repositories by default). A PR armed by hand after its ci-fast finished needs
@@ -1347,7 +1349,7 @@ constraints they cannot express on their own:
   armed, and the owner's arm is the approval to run its slow tier. Who passes
   `pr-gate/approval` is listed below. No job that runs PR code (`checks.yml`) holds a write credential; the
   write-scoped jobs (statuses, roll PRs, release notes) run only master's or the
-  tagged commit's code, and the runner is recreated after every job.
+  tagged commit's code. A runner is not recreated between jobs.
 - **Merge approval.** pr-gate (a service outside this repo, `St0nefish/pr-gate`) posts `pr-gate/approval`:
 
   - **Owner PRs** pass at once. The owner (or the owner's agent) arms them with

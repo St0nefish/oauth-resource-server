@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Installs, with apt, any of the named commands the self-hosted runner image lacks.
-# GitHub-hosted runners shipped these; the ephemeral runner image does not guarantee them.
+# GitHub-hosted runners shipped these; the self-hosted runner image does not guarantee them.
 # Usage: ensure-tools.sh <cc|curl|git|jq|gh|shellcheck|docker>...
 set -euo pipefail
 
