@@ -990,6 +990,11 @@ impl OAuthValidator {
                         record_field(span, "alg", for_log_field(&alg).as_str());
                     }
                 }
+                // jsonwebtoken refuses most `crit` headers itself, a malformed
+                // one as a parse error; label them all as `crit` refusals.
+                if raw_header_has_member(token, "crit") {
+                    check_crit(token)?;
+                }
                 return Err(TokenRejection::invalid(
                     InvalidTokenKind::MalformedHeader,
                     format!("malformed token header: {}", for_log(&e.to_string())),
@@ -1056,14 +1061,18 @@ impl OAuthValidator {
     ) -> Result<AuthorizedToken, TokenRejection> {
         let mut validation = self.validation.clone();
         validation.algorithms = vec![alg.to_jwt()];
+        const BAD_NBF: &str = "token nbf is not a NumericDate (a non-negative number of seconds)";
         let data = decode::<Map<String, Value>>(token, key, &validation).map_err(|e| {
             // `jsonwebtoken`'s error kinds already distinguish bad signature from
             // bad issuer/audience/expiry; all of them are 401 `invalid_token` to the
             // caller, and only the log gets to know which.
-            TokenRejection::invalid(
-                decode_error_kind(e.kind(), token),
-                format!("token rejected: {e}"),
-            )
+            let detail = match e.kind() {
+                jsonwebtoken::errors::ErrorKind::InvalidClaimFormat(claim) if claim == "nbf" => {
+                    BAD_NBF.to_string()
+                }
+                _ => format!("token rejected: {e}"),
+            };
+            TokenRejection::invalid(decode_error_kind(e.kind(), token), detail)
         })?;
         let claims = data.claims;
 
@@ -1082,16 +1091,15 @@ impl OAuthValidator {
         }
 
         // RFC 7519 §4.1.5: `nbf` is a NumericDate, and the token MUST NOT be
-        // accepted before it. jsonwebtoken checks it only when it reads as a
-        // number and silently skips anything else (a string, a negative or
-        // out-of-range value), which would turn a not-yet-valid token into a
-        // valid one. Anything it could not have checked is refused here.
+        // accepted before it. jsonwebtoken refuses most values it cannot read
+        // as a number (GHSA-h395-gr6q-cpjc is it skipping them); this refuses
+        // whatever else it could not have checked, `null` among them.
         if let Some(nbf) = claims.get("nbf")
             && !nbf_is_numeric_date(nbf)
         {
             return Err(TokenRejection::invalid(
                 InvalidTokenKind::MalformedClaim,
-                "token nbf is not a NumericDate (a non-negative number of seconds)",
+                BAD_NBF,
             ));
         }
 
@@ -1512,10 +1520,8 @@ fn raw_header_has_member(token: &str, name: &str) -> bool {
 /// RFC 7515 §4.1.11: a recipient that does not understand every extension a
 /// JWS lists in `crit` MUST treat it as invalid. This crate understands none,
 /// so any `crit` — including an empty or malformed one — is refused.
-/// jsonwebtoken's `Header` has no `crit` field and drops it silently, so the
-/// protected header is read raw here. Called after `decode_header` succeeded,
-/// so the segment is known to be base64url JSON; it is at most the 16 KiB
-/// credential cap.
+/// jsonwebtoken accepts `crit: ["b64"]` (RFC 7797), so the protected header is
+/// read raw here. The segment is at most the 16 KiB credential cap.
 pub(crate) fn check_crit(token: &str) -> Result<(), TokenRejection> {
     let segment = token.split('.').next().unwrap_or_default();
     let header: Map<String, Value> = URL_SAFE_NO_PAD
@@ -1575,9 +1581,11 @@ fn decode_error_kind(kind: &jsonwebtoken::errors::ErrorKind, token: &str) -> Inv
     match kind {
         E::InvalidSignature
         | E::InvalidEcdsaKey
+        | E::InvalidEddsaKey
         | E::InvalidRsaKey(_)
         | E::InvalidKeyFormat
-        | E::Crypto(_) => InvalidTokenKind::BadSignature,
+        | E::Provider(_) => InvalidTokenKind::BadSignature,
+        E::InvalidClaimFormat(_) => InvalidTokenKind::MalformedClaim,
         E::ExpiredSignature => InvalidTokenKind::Expired,
         E::ImmatureSignature => InvalidTokenKind::NotYetValid,
         E::InvalidIssuer => InvalidTokenKind::WrongIssuer,
@@ -2698,7 +2706,7 @@ mod tests {
             let token = jsonwebtoken::encode(
                 &header,
                 &claims(serde_json::json!({"scope": "mcp:read"})),
-                &jsonwebtoken::EncodingKey::from_secret(secret),
+                &jsonwebtoken::EncodingKey::from_secret(secret).unwrap(),
             )
             .unwrap();
             assert!(is_invalid(&v.validate(&token).await));
@@ -3012,8 +3020,9 @@ mod tests {
         }
     }
 
-    /// RFC 7519 §4.1.5: `nbf` is a NumericDate. jsonwebtoken silently skips one
-    /// it cannot read as a number, which would make a not-yet-valid token valid.
+    /// RFC 7519 §4.1.5: `nbf` is a NumericDate. One that cannot be read as a
+    /// number must not be skipped, or a not-yet-valid token becomes valid
+    /// (GHSA-h395-gr6q-cpjc).
     #[tokio::test]
     async fn an_nbf_that_is_not_a_numeric_date_is_refused() {
         let jwks = spawn_jwks_server("200 OK", jwks_body()).await;
