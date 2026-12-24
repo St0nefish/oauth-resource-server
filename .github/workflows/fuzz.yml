@@ -16,8 +16,8 @@ name: Fuzz
 # builders, the discovery-URL builder and the per-entry JWK parse.
 #
 # On the self-hosted runner, like every Linux job here. Nothing here gates a
-# merge, and with one runner the targets run one after another: a run ties the
-# runner up for roughly targets x seconds, so a PR's CI may queue behind it.
+# merge, but the repository has only two runners: a run can occupy both for
+# roughly targets x seconds / 2, so a PR's CI may queue behind it.
 # A push run executes only what is already on `master`. The job holds a
 # read-only token.
 #
