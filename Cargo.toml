@@ -73,17 +73,16 @@ testing = ["tokio/net", "tokio/io-util"]
 # Lower bounds are checked by CI's `minimal-versions` job (`cargo update -Z
 # direct-minimal-versions`, then a build with dev-dependencies removed). A
 # requirement tighter than a bare major is there for one of two reasons:
-#   - `jsonwebtoken` 9.2 and `tokio` 1.15 are where this crate builds: the
-#     next-older releases checked (jsonwebtoken 9.1, tokio 1.10) fail to
-#     compile. Neither is an exhaustive search for the oldest working release.
-#   - `subtle` 2.5, `tower-layer` and `tower-service` 0.3.3, `tracing` 0.1.29,
-#     `serde_json` 1.0.64 (a release with the `raw_value` feature `axum`
-#     needs) and `serde` 1.0.152 are not claims about this crate's own code:
+#   - `tokio` 1.15 is where this crate builds: the next-older release checked
+#     (1.10) fails to compile. Not an exhaustive search for the oldest working
+#     release.
+#   - `subtle` 2.6, `tower-layer` and `tower-service` 0.3.3, `tracing` 0.1.29,
+#     `serde_json` 1.0.118 (`jsonwebtoken` 12 needs `Value: Hash`
+#     but asks only for 1.0), `serde` 1.0.228 and `zeroize` 1.8.2 are not claims about this
+#     crate's own code:
 #     they are what the resolver needs so `direct-minimal-versions` can
 #     resolve against the requirements of `reqwest`, `axum` and
-#     `jsonwebtoken` at their own minimums (`serde` 1.0.100, the lowest that
-#     resolves, fails to compile `jsonwebtoken` 9.2; 1.0.152 is the one
-#     checked above it).
+#     `jsonwebtoken` at their own minimums.
 # A floor is a compile-time claim only: the test suite runs against the latest
 # releases.
 [dependencies]
@@ -91,40 +90,36 @@ testing = ["tokio/net", "tokio/io-util"]
 # ECDSA P-256/P-384 and EdDSA, each key narrowed to the algorithms its own type
 # can produce) plus issuer/audience/expiry validation against a fetched JWKS.
 #
-# Pinned to 9.x, NOT the current 11.x, on purpose. 11.x dropped `ring` and requires
-# picking one of two crypto backends: `rust_crypto`, which pulls in the `rsa` crate
-# and with it RUSTSEC-2023-0071 (Marvin timing sidechannel, no fixed version) —
-# `cargo audit` runs in CI and there is no version of that we could upgrade to — or
-# `aws_lc_rs`, which needs cmake and a C toolchain in every consumer's builder. 9.x
-# uses `ring`, which a rustls-based HTTP stack already compiles, so this adds no new
-# crypto implementation there. Revisit when jsonwebtoken offers a backend that is
-# neither unpatched nor a new build-tooling requirement.
-jsonwebtoken = "9.2"
+# 10.3 is the first release with the GHSA-h395-gr6q-cpjc fix; 10.x and later make
+# the crypto backend a choice. `rust_crypto`, not `aws_lc_rs`: the latter needs
+# cmake and a C toolchain in every consumer's builder. It pulls in `rsa` 0.10, the
+# first series with the RUSTSEC-2023-0071 fix. Never part of the public API.
+jsonwebtoken = { version = "12", features = ["rust_crypto"] }
 # JWKS and discovery fetches. The TLS backend is chosen by this crate's features;
 # bodies are read under a size cap and parsed with serde_json, so no reqwest
 # feature beyond TLS is needed.
 reqwest = { version = "0.12", default-features = false }
 # Decodes the JWS protected header's raw JSON, to see members the JWT library's
-# `Header` type drops (`crit`). Two base64 versions are in the build either
-# way — jsonwebtoken 9 uses 0.22, reqwest's hyper-util 0.23 — so this tracks
-# the newer one; it adds no crate. Never part of the public API.
+# `Header` type does not tell apart (`crit`, a `null` `kid`). Two base64 versions are in the build either
+# way (reqwest's hyper-util and jsonwebtoken use 0.23), so this tracks the
+# newer one; it adds no crate. Never part of the public API.
 base64 = "0.23"
-serde_json = "1.0.64"
+serde_json = "1.0.118"
 tokio = { version = "1.15", features = ["sync", "time", "rt"] }
 tracing = "0.1.29"
-subtle = "2.5"
+subtle = "2.6"
 thiserror = "2"
 # Wipes `StaticTokens`' copies of its secrets on drop. Already in every build
 # (each TLS feature pulls in `rustls-pki-types`, which depends on it; `rustls`
 # itself asks for 1.8), so it adds no crate. Never part of the public API.
-zeroize = "1.8"
+zeroize = "1.8.2"
 
 # Always built: `AuthorizedToken::claims_as` is bounded by `serde::de::DeserializeOwned`,
 # and `serde` is already in every build of this crate, through `jsonwebtoken` and
 # `reqwest` (`serde_json` itself now builds on `serde_core`), so it adds no crate.
 # The `serde` feature only switches on the `derive` macros (config derives); the
 # `testing` minting helpers take any `Serialize` claims.
-serde = "1.0.152"
+serde = "1.0.228"
 
 axum = { version = "0.8", optional = true, default-features = false, features = ["json"] }
 http = { version = "1", optional = true }

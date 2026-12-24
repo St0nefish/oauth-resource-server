@@ -221,7 +221,8 @@ pub(crate) fn key_algorithms(params: &AlgorithmParameters) -> Option<Vec<Algorit
             EllipticCurve::Ed25519 => Some(vec![EdDSA]),
             _ => None,
         },
-        AlgorithmParameters::OctetKey(_) => None,
+        // Symmetric keys, and any type a later release adds: fail closed.
+        _ => None,
     }
 }
 

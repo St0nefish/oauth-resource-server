@@ -8,6 +8,17 @@ Before 1.0, a breaking change increments the minor version.
 
 ## [Unreleased]
 
+### Security
+
+- **`jsonwebtoken` 12 (was 9)**, clearing
+  [GHSA-h395-gr6q-cpjc](https://github.com/advisories/GHSA-h395-gr6q-cpjc) from
+  consumers' dependency trees. This crate was not exposed: it already refused a
+  wrong-typed `nbf`. No API of this crate changes.
+- The crypto backend is now `jsonwebtoken`'s `rust_crypto` (was `ring`), with
+  `rsa` 0.10, which fixes RUSTSEC-2023-0071. If your own dependency tree also
+  enables `jsonwebtoken/aws_lc_rs` on the same major version, install a
+  `CryptoProvider` at startup: `jsonwebtoken` cannot pick one by itself.
+
 ## [0.5.0] - 2026-12-23
 
 ### Changed
